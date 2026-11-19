@@ -22,19 +22,16 @@ npm run dev
 
 ## 部署到 Cloudflare Pages
 
-将仓库推送到 GitHub 后，在 Cloudflare 控制台创建一个 **Pages** 项目，选择 **Connect to Git**，绑定该仓库，并填写下列参数：
+现有公开链接由 Cloudflare Pages Direct Upload 托管。要让 GitHub 的 `main` 推送更新同一个 Pages 项目，仓库工作流会从 `apps/demo` 独立安装和构建，再通过 Wrangler 部署到现有项目 `liverse-shanghai-demo`；不需要把 Direct Upload 项目转换成 Cloudflare Git 项目。
 
-| 配置 | 值 |
+先在 Cloudflare **My Profile → API Tokens** 创建一个自定义 API Token，只授予目标账号的 **Cloudflare Pages: Edit** 权限。再在 GitHub 仓库 **Settings → Secrets and variables → Actions** 添加：
+
+| Secret | 值 |
 | --- | --- |
-| 生产分支 | `main` |
-| 根目录 | `apps/demo` |
-| 框架预设 | None |
-| 构建命令 | `npm ci && npm run build` |
-| 输出目录（相对于根目录） | `dist` |
-| 构建环境变量 | `NODE_VERSION=24`、`SKIP_DEPENDENCY_INSTALL=1` |
-| 生产分支自动部署 | 启用 |
+| `CLOUDFLARE_API_TOKEN` | 刚创建的 Cloudflare API Token |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Dashboard 的 Account ID |
 
-首次绑定并构建成功后，Pages 会给出可公开访问的 `pages.dev` 地址。随后 `git push origin main` 会自动更新同一地址。访客可以直接打开；无需开启 Cloudflare Access。站点部署在域名根路径；Vite 会处理相对导入的图片，`public/_redirects` 会复制到产物，使 `/seats`、`/onsite` 和 `/me` 可以直达和刷新。
+配置后，每次 `git push origin main` 都会构建并更新 [现有 Demo 地址](https://liverse-shanghai-demo.pages.dev/)。也可在 GitHub **Actions → Deploy public demo → Run workflow** 手动部署。无需开启 Cloudflare Access。站点部署在域名根路径；`public/_redirects` 会复制到产物，使 `/seats`、`/onsite` 和 `/me` 可以直达和刷新。
 
 ## Demo 使用与限制
 

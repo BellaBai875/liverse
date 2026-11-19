@@ -1,0 +1,38 @@
+name: Deploy public demo
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: liverse-pages-production
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: apps/demo/.node-version
+          cache: npm
+          cache-dependency-path: apps/demo/package-lock.json
+      - name: Install demo dependencies
+        run: npm ci
+        working-directory: apps/demo
+      - name: Build demo
+        run: npm run build
+        working-directory: apps/demo
+      - name: Deploy the existing Pages project
+        run: npx --yes wrangler@4.165.0 pages deploy dist --project-name=liverse-shanghai-demo --branch=main --commit-hash="$GITHUB_SHA"
+        working-directory: apps/demo
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
