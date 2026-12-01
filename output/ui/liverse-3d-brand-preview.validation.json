@@ -1,0 +1,24 @@
+{
+  "renderer": "Three.js native model, isolated in-memory material overrides",
+  "sourceHash": "7a171017a638d542a257dbb7a2f6878a37767e4ec42cedaf95c58ec90e31290e",
+  "seatCount": 1208,
+  "floorCounts": {
+    "1F": 800,
+    "2F": 408
+  },
+  "checked": [
+    "WebGL render",
+    "floor switching",
+    "zoom and reset",
+    "mobile overflow",
+    "no browser errors",
+    "demo source unchanged"
+  ],
+  "palette": {
+    "brandAccent": "#ff5018",
+    "graphite": "#22252b",
+    "seats1F": "#e2e3e3",
+    "seats2F": "#cc5b36"
+  },
+  "brandSource": "Existing original LIVERSE logo asset; palette proposal, not a certified VI specification"
+}
