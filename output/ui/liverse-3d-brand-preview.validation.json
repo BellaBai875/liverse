@@ -1,6 +1,6 @@
 {
-  "renderer": "Three.js native model, isolated in-memory material overrides",
-  "sourceHash": "7a171017a638d542a257dbb7a2f6878a37767e4ec42cedaf95c58ec90e31290e",
+  "renderer": "Three.js production scene with approved brand materials",
+  "sourceHash": "ed5e67325034859082385b09851a7547688520a7dc872e42af5576bfe2471d18",
   "seatCount": 1208,
   "floorCounts": {
     "1F": 800,

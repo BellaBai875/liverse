@@ -49,6 +49,7 @@ export default function Venue3D({ mode, selected, position, onSelect, onChoose, 
       <span>{mode === "场馆总览" ? "拖动旋转 · 双指缩放 · 点击选座" : selected ? "拖动环顾 · 坐姿眼高 1.2m（示意）" : "选好位置后查看舞台"}</span>
       <div>{mode === "场馆总览" && <><button aria-label="3D缩小" onClick={() => engine.current?.zoom(1.15)}><Minus size={15} /></button><button aria-label="3D放大" onClick={() => engine.current?.zoom(0.85)}><Plus size={15} /></button><button aria-label="3D俯视" onClick={() => engine.current?.topView()}><Scan size={15} /></button></>}<button aria-label="3D复位" onClick={() => { setLens(1); engine.current?.reset(); }}><RotateCcw size={14} /></button></div>
     </div>}
+    {!error && <div className="model-seat-legend" aria-label="3D座席颜色图例"><span><i className="seat-1f" />首层坐席</span><span><i className="seat-2f" />二层坐席</span><span><i className="seat-selected" />当前选择</span></div>}
     <div className="model-note">尺寸估算预览 · 1F 椅距 560 / 排距 900mm · 2F 阶高 495 / 进深 900mm{mode === "手机取景" ? " · 模拟取景，非实拍" : ""}</div>
   </>;
 }

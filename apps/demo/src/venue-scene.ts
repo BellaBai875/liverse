@@ -1,23 +1,31 @@
 import * as THREE from "three";
+import brandLogoUrl from "./assets/liverse-logo-reference.png";
 import { findModelSeat, modelSeatCounts, modelSeats, modelSpec, tierRows, venueParameters, type CameraMode, type Floor, type ModelSeat, type SeatRef } from "./venue-data";
 
 export type VisibleFloor = "all" | Floor;
 export type SceneState = { mode: CameraMode; selected: SeatRef | null; floor: VisibleFloor; lens: 1 | 2 };
 
 export function createVenueScene(canvas: HTMLCanvasElement, onPick: (seat: ModelSeat) => void, onLost: () => void) {
+  let disposed = false, frame = 0, lost = false;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "low-power" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.85;
+  renderer.toneMappingExposure = 1;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#e9eee9");
+  scene.background = new THREE.Color("#141619");
   const camera = new THREE.PerspectiveCamera(43, 1, 0.06, 250);
-  scene.add(new THREE.HemisphereLight(0xf6fff9, 0x6a746e, 0.7));
-  const key = new THREE.DirectionalLight(0xfff3de, 0.85);
+  scene.add(new THREE.HemisphereLight(0xf4f5ff, 0x444854, 0.85));
+  const key = new THREE.DirectionalLight(0xfff7f0, 1.6);
   key.position.set(-15, 30, 4);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, { left: -35, right: 35, top: 40, bottom: -35, near: 0.5, far: 100 });
+  key.shadow.bias = -0.0004; key.shadow.normalBias = 0.05; key.shadow.radius = 3;
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xc9e1ff, 0.35);
+  const fill = new THREE.DirectionalLight(0xe1e7ff, 0.65);
   fill.position.set(15, 12, -12);
   scene.add(fill);
 
@@ -27,23 +35,31 @@ export function createVenueScene(canvas: HTMLCanvasElement, onPick: (seat: Model
   const materials = new Set<THREE.Material>();
   const textures = new Set<THREE.Texture>();
   const material = (color: string, opts: THREE.MeshStandardMaterialParameters = {}) => {
-    const m = new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0.05, ...opts });
+    const m = new THREE.MeshStandardMaterial({ color, roughness: 0.65, metalness: 0.12, ...opts });
+    // Three r133 expects linear material colors; design values are sRGB.
+    m.color.convertSRGBToLinear(); m.emissive.convertSRGBToLinear();
     materials.add(m);
     return m;
   };
-  const concrete = material("#bac8bf"), stageMat = material("#334b42"), fascia = material("#8d9f93");
-  const lightConcrete = material("#d1dcd3"), metal = material("#657b6d", { metalness: 0.4 });
-  const dark = material("#33443c"), warm = material("#edc797");
+  const concrete = material("#44484e"), stageMat = material("#22252b"), fascia = material("#5a5d63");
+  const lightConcrete = material("#35383e"), metal = material("#8c9199", { metalness: 0.4 });
+  const dark = material("#191c21"), warm = material("#e7e5df");
+  const accent = material("#ff5018", { emissive: "#ff5018", emissiveIntensity: 0.65, roughness: 0.4 });
   const own = <T extends THREE.BufferGeometry>(g: T): T => { geometries.add(g); return g; };
   function box(parent: THREE.Object3D, w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material) {
     const mesh = new THREE.Mesh(own(new THREE.BoxGeometry(w, h, d)), m);
     mesh.position.set(x, y, z); parent.add(mesh); return mesh;
   }
-  function line(parent: THREE.Object3D, points: THREE.Vector3[], color = "#83958a") {
+  function line(parent: THREE.Object3D, points: THREE.Vector3[], color = "#79808b") {
     const m = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.6 }); materials.add(m);
     const l = new THREE.Line(own(new THREE.BufferGeometry().setFromPoints(points)), m); parent.add(l);
   }
-  function label(text: string, x: number, y: number, z: number, width: number, parent: THREE.Object3D = shell, color = "#30493b") {
+  function trim(points: THREE.Vector3[], radius = 0.035, parent: THREE.Object3D = shell) {
+    const curve = new THREE.CatmullRomCurve3(points, false, "catmullrom", 0.01);
+    const geometry = own(new THREE.TubeGeometry(curve, Math.max(12, points.length * 3), radius, 6, false));
+    parent.add(new THREE.Mesh(geometry, accent));
+  }
+  function label(text: string, x: number, y: number, z: number, width: number, parent: THREE.Object3D = shell, color = "#d6d8dd") {
     const surface = document.createElement("canvas"); surface.width = 512; surface.height = 128;
     const ctx = surface.getContext("2d")!;
     ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -70,19 +86,32 @@ export function createVenueScene(canvas: HTMLCanvasElement, onPick: (seat: Model
   stageGeometry.translate(0, modelSpec.stageHeight, 0);
   // rotateX(+pi/2) maps shape Y to world Z and extrusion Z to -Y.
   const stage = new THREE.Mesh(stageGeometry, stageMat); shell.add(stage);
-  label("STAGE / 舞台", 0, 1.65, -2, 6, shell, "#f5e4c8");
+  label("STAGE / 舞台", 0, 1.65, -2, 6, shell, "#f5f6f7");
   for (let i = 0; i < 3; i++) box(shell, 3, 0.5, 0.32, -10.8, 0.25 + i * 0.5, -1 - i * 0.32, fascia);
+  trim([new THREE.Vector3(-10, 1.52, -0.01), new THREE.Vector3(10, 1.52, -0.01)]);
+  trim([new THREE.Vector3(-10, 0.12, -0.01), new THREE.Vector3(10, 0.12, -0.01)], 0.025);
 
   const screenCanvas = document.createElement("canvas"); screenCanvas.width = 1024; screenCanvas.height = 512;
   const ctx = screenCanvas.getContext("2d")!;
-  const gradient = ctx.createLinearGradient(0, 0, 1024, 512); gradient.addColorStop(0, "#113e35"); gradient.addColorStop(0.5, "#406455"); gradient.addColorStop(1, "#172d33");
-  ctx.fillStyle = gradient; ctx.fillRect(0, 0, 1024, 512);
-  ctx.strokeStyle = "#c1e6ba35"; ctx.lineWidth = 2;
-  for (let i = 0; i < 12; i++) { ctx.beginPath(); ctx.ellipse(512, 260, 100 + i * 50, 40 + i * 27, -0.3, 0, Math.PI * 2); ctx.stroke(); }
-  ctx.fillStyle = "#f1e7cc"; ctx.textAlign = "center"; ctx.font = "500 78px sans-serif"; ctx.fillText("L I V E R S E", 512, 255);
-  ctx.fillStyle = "#d3e5d9"; ctx.font = "24px sans-serif"; ctx.fillText("SHANGHAI  /  LIVE IN THE MOMENT", 512, 308);
+  function drawBrandScreen(logo?: HTMLImageElement) {
+    ctx.fillStyle = "#0b0d10"; ctx.fillRect(0, 0, 1024, 512);
+    ctx.save(); ctx.strokeStyle = "#ff5018"; ctx.lineWidth = 2;
+    for (let i = 0; i < 30; i++) {
+      ctx.globalAlpha = 0.12 + i * 0.012;
+      ctx.beginPath(); ctx.moveTo(950, 490); ctx.lineTo(420 + i * 24, -25); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.fillStyle = "#ff5018"; ctx.fillRect(70, 350, 885, 4);
+    ctx.textAlign = "center";
+    if (logo) ctx.drawImage(logo, 170, 172, 680, 125);
+    else { ctx.font = "700 110px sans-serif"; ctx.fillText("LIVERSE", 512, 280); }
+    ctx.fillStyle = "#d2d5da"; ctx.font = "500 22px sans-serif";
+    ctx.fillText("S H A N G H A I   /   L I V E   I N   T H E   M O M E N T", 512, 398);
+  }
+  drawBrandScreen();
   const screenTexture = new THREE.CanvasTexture(screenCanvas); screenTexture.encoding = THREE.sRGBEncoding; textures.add(screenTexture);
-  const screenMat = new THREE.MeshBasicMaterial({ map: screenTexture, side: THREE.DoubleSide }); materials.add(screenMat);
+  // Preserve the original logo's orange independently of scene exposure.
+  const screenMat = new THREE.MeshBasicMaterial({ map: screenTexture, side: THREE.DoubleSide, toneMapped: false }); materials.add(screenMat);
   const screenPositions: number[] = [], screenUvs: number[] = [], screenIndices: number[] = [];
   const halfAngle = modelSpec.screenWidth / (2 * modelSpec.screenRadius);
   for (let i = 0; i <= 72; i++) {
@@ -128,12 +157,12 @@ export function createVenueScene(canvas: HTMLCanvasElement, onPick: (seat: Model
       tierStrip(inner + i * 0.3, inner + (i + 1) * 0.3, a, b, height - 0.33 + i * 0.165, height - 0.495, lightConcrete);
     }
     const points = Array.from({ length: 73 }, (_, i) => radiusPoint(inner, -12.55 + 25.1 * i / 72, height + 0.007));
-    line(upper, points, "#789082");
+    line(upper, points, "#777b83");
   }
   const first = tierRows[0];
   const frontRadius = first.inner_radius_m!;
   const railPoints = Array.from({ length: 73 }, (_, i) => radiusPoint(frontRadius, -12.55 + 25.1 * i / 72, 5.35));
-  line(upper, railPoints, "#466352");
+  trim(railPoints, 0.035, upper);
   for (let x = -12; x <= 12; x += 2) {
     const p = radiusPoint(frontRadius, x, 4.3);
     box(upper, 0.035, 1.05, 0.035, p.x, 4.825, p.z, metal);
@@ -153,7 +182,7 @@ export function createVenueScene(canvas: HTMLCanvasElement, onPick: (seat: Model
 
   const seatsGroup = new THREE.Group(); scene.add(seatsGroup);
   const chairMaterial = material("#ffffff");
-  const baseColor = (s: ModelSeat) => s.obstructed ? "#63706a" : s.floor === "2F" ? "#c79152" : s.row <= 12 ? "#759681" : s.row <= 19 ? "#5c8b86" : "#81928b";
+  const baseColor = (s: ModelSeat) => s.obstructed ? "#777d86" : s.floor === "2F" ? "#cc5b36" : "#e2e3e3";
   const chairParts = [
     { size: [0.52, 0.1, 0.54], offset: [0, 0.40, 0] },
     { size: [0.52, 0.45, 0.08], offset: [0, 0.675, 0.26] },
@@ -168,13 +197,16 @@ export function createVenueScene(canvas: HTMLCanvasElement, onPick: (seat: Model
     seatsGroup.add(mesh); return mesh;
   });
   const dummy = new THREE.Object3D();
-  const selectedMarker = new THREE.Mesh(own(new THREE.TorusGeometry(0.44, 0.045, 6, 40)), material("#ef653e", { emissive: "#ef653e", emissiveIntensity: 0.3 }));
+  const selectedMarker = new THREE.Mesh(own(new THREE.TorusGeometry(0.44, 0.045, 6, 40)), material("#ff5018", { emissive: "#ff5018", emissiveIntensity: 0.3 }));
   selectedMarker.rotation.x = -Math.PI / 2; scene.add(selectedMarker);
   let state: SceneState = { mode: "场馆总览", selected: null, floor: "all", lens: 1 };
-  let disposed = false, frame = 0, lost = false;
   let azimuth = 0.67, polar = 0.88, distance = 66, lookYaw = 0, lookPitch = 0;
   let cameraReady = false;
   const target = new THREE.Vector3(0, 3.7, 9);
+  scene.traverse((object) => {
+    if (object instanceof THREE.Mesh) { object.castShadow = true; object.receiveShadow = true; }
+  });
+  selectedMarker.castShadow = false;
   const requestRender = () => { if (!disposed && !lost && !frame) frame = requestAnimationFrame(render); };
   function pose() {
     const selected = findModelSeat(state.selected);
@@ -215,7 +247,8 @@ export function createVenueScene(canvas: HTMLCanvasElement, onPick: (seat: Model
       const show = (audience || state.floor === "all" || state.floor === seat.floor) && !(audience && selected?.id === seat.id);
       if (show) visible++;
       dummy.position.set(...seat.position); dummy.rotation.set(0, seat.yaw, 0); dummy.scale.setScalar(show ? 1 : 0); dummy.updateMatrix();
-      for (const mesh of seatMeshes) { mesh.setMatrixAt(i, dummy.matrix); mesh.setColorAt(i, new THREE.Color(selected?.id === seat.id ? "#ef653e" : baseColor(seat))); }
+      const color = new THREE.Color(selected?.id === seat.id ? "#ff5018" : baseColor(seat)).convertSRGBToLinear();
+      for (const mesh of seatMeshes) { mesh.setMatrixAt(i, dummy.matrix); mesh.setColorAt(i, color); }
     });
     for (const mesh of seatMeshes) { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
     canvas.dataset.seatCount = String(modelSeats.length); canvas.dataset.visibleSeatCount = String(visible);
@@ -288,7 +321,7 @@ export function createVenueScene(canvas: HTMLCanvasElement, onPick: (seat: Model
     } else { lookYaw += e.key === "ArrowLeft" ? -0.08 : e.key === "ArrowRight" ? 0.08 : 0; lookPitch = THREE.MathUtils.clamp(lookPitch + (e.key === "ArrowUp" ? 0.08 : e.key === "ArrowDown" ? -0.08 : 0), -0.65, 0.65); }
     requestRender();
   }
-  function overviewDistance() { return Math.min(110, 66 / Math.min(1, camera.aspect)); }
+  function overviewDistance() { return Math.min(110, 71 / Math.min(1, camera.aspect)); }
   function reset() { azimuth = 0.67; polar = 0.88; distance = overviewDistance(); lookYaw = 0; lookPitch = 0; requestRender(); }
   function topView() { azimuth = 0; polar = 0.08; distance = Math.max(58, 36 / (2 * Math.tan(43 * Math.PI / 360) * camera.aspect)); requestRender(); }
   function contextLost(e: Event) { if (disposed) return; e.preventDefault(); lost = true; canvas.dataset.ready = "false"; onLost(); }
@@ -297,15 +330,29 @@ export function createVenueScene(canvas: HTMLCanvasElement, onPick: (seat: Model
   canvas.addEventListener("wheel", wheel, { passive: false }); canvas.addEventListener("keydown", keydown);
   canvas.addEventListener("webglcontextlost", contextLost);
   const observer = new ResizeObserver(resize); observer.observe(canvas);
+  const brandLogo = new Image();
+  canvas.dataset.brandScreen = "loading";
+  brandLogo.onload = () => {
+    if (disposed || lost) return;
+    drawBrandScreen(brandLogo); screenTexture.needsUpdate = true;
+    canvas.dataset.brandScreen = "ready"; requestRender();
+  };
+  brandLogo.onerror = () => {
+    if (disposed || lost) return;
+    canvas.dataset.brandScreen = "fallback"; requestRender();
+  };
+  brandLogo.src = brandLogoUrl;
   resize(); update(state);
   return {
     update, reset, topView, zoom,
     dispose() {
       disposed = true; if (frame) cancelAnimationFrame(frame); observer.disconnect(); pointers.clear();
+      brandLogo.onload = null; brandLogo.onerror = null;
       canvas.removeEventListener("pointerdown", down); canvas.removeEventListener("pointermove", move);
       canvas.removeEventListener("pointerup", up); canvas.removeEventListener("pointercancel", up);
       canvas.removeEventListener("wheel", wheel); canvas.removeEventListener("keydown", keydown); canvas.removeEventListener("webglcontextlost", contextLost);
       geometries.forEach((g) => g.dispose()); materials.forEach((m) => m.dispose()); textures.forEach((t) => t.dispose());
+      if (key.shadow.map instanceof THREE.WebGLRenderTarget) key.shadow.map.dispose();
       renderer.dispose(); renderer.forceContextLoss();
     },
   };

@@ -216,3 +216,26 @@ body{background:#0a0c0b;color:var(--ink)}
 }
 @media(max-width:350px){.landing-content h1{font-size:23px}.landing-content p{font-size:11px}.landing-topbar{padding:0 14px}.landing-logo{width:122px}}
 @media(prefers-reduced-motion:reduce){.landing-actions button{transition:none}}
+
+/* Approved 3D direction: brand orange, graphite and mist-white seating. */
+.mode-3d{--orange:#ff5018;--line:#30333a;background:#171a1f;border-color:var(--line)}
+.mode-3d .map-meta{color:#f5f6f7}.mode-3d .map-meta em{background:#ff50181c;color:#ff7447}.mode-3d .map-count{color:#969ba4}
+.venue-scene-wrap,.venue-canvas{background:#141619}
+.venue-scene-wrap{border:1px solid #30333a;border-radius:6px}
+.venue-scene-wrap .scene-topline{color:#a6aab2}
+.model-badge{border-color:#3c3f46;background:#111317e6;color:#969ba4!important}
+.scene-heading .scene-title{color:#f5f6f7}.scene-heading>p:last-child{color:#9da1aa}
+.model-layers{border-color:#3c3f46;background:#111317e6}.model-layers button{color:#a6aab2}.model-layers button.active{background:#ff5018;color:#fff}
+.venue-scene-wrap .scene-location{background:#0b0d10db;border-color:#41454d;color:#d4d7dd}
+.venue-scene-wrap .scene-location::before{content:'';width:5px;height:5px;border-radius:50%;background:#ff5018;flex:none}
+.model-toolbar{border-color:#30333a}.model-toolbar>span{color:#9298a3}
+.model-toolbar button{border-color:#33373e;background:#171a1f;color:#b9bdc6}
+.model-seat-legend{display:flex;gap:18px;padding:10px 0 0;color:#a6aab2;font-size:9px}
+.model-seat-legend>span{display:flex;align-items:center;gap:6px}.model-seat-legend i{width:7px;height:7px;border-radius:2px}
+.model-seat-legend .seat-1f{background:#e2e3e3}.model-seat-legend .seat-2f{background:#cc5b36}.model-seat-legend .seat-selected{background:#ff5018}
+.model-note{color:#858b95}
+.scene-empty{background:#141619d9}.scene-empty strong{color:#f5f6f7}.scene-empty p{color:#9da1aa}
+.scene-empty button{background:#ff5018}.scene-empty button.secondary{border-color:#41454d;color:#d4d7dd}
+.venue-scene-wrap:not([data-mode="场馆总览"]) .scene-heading{background:#111317e6;border-color:#3c3f46}
+.venue-scene-wrap:not([data-mode="场馆总览"]) .scene-topline>span:first-child{text-shadow:0 1px 4px #0b0d10}
+.lens-controls{background:#111317e6}.lens-controls button.active{background:#ff5018;color:#fff}
