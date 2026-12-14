@@ -7,18 +7,18 @@ test("Shanghai seating explorer keeps the selected position in one page", async 
   await page.goto("./");
   await page.getByRole("button", { name: "开始看视野" }).click();
   await expect(page.getByRole("heading", { name: "找到你的现场位置" })).toBeVisible();
-  await expect(page.getByText("全坐席1208").first()).toBeVisible();
-  await expect(page.getByText("1F 前区 480 座、中区 224 座、后区 96 座，合计 800 个坐席。")).toBeVisible();
+  await expect(page.getByText("全坐席（有过道）1184").first()).toBeVisible();
+  await expect(page.getByText("1F 当前排布 776 席；2F 固定坐席 408 席，不随场次变化。")).toBeVisible();
   await expect(page.locator(".standing-zone")).toHaveCount(0);
-  await expect(page.getByText("800 个座位")).toBeVisible();
+  await expect(page.getByText("776 个座位")).toBeVisible();
   const frontRowSeats = page.locator('.seat[aria-label^="1F前区 1排"]');
-  await expect(frontRowSeats).toHaveCount(40);
-  await expect(page.getByRole("button", { name: "1F前区 1排40号" })).toHaveCount(1);
+  await expect(frontRowSeats).toHaveCount(38);
+  await expect(page.getByRole("button", { name: "1F前区 1排38号" })).toHaveCount(1);
   const seatGaps = await frontRowSeats.evaluateAll((groups) => {
     const xs = groups.map((group) => Number(group.querySelector("circle")?.getAttribute("cx")));
     return xs.slice(1).map((x, index) => x - xs[index]);
   });
-  expect(new Set(seatGaps).size).toBe(1);
+  expect(new Set(seatGaps)).toEqual(new Set([18, 34]));
   await expect(page.locator('.seat[aria-label^="1F中区 13排"]')).toHaveCount(32);
   await expect(page.getByRole("button", { name: "1F中区 13排32号" })).toHaveCount(1);
   await expect(page.locator('.seat[aria-label^="1F后区 20排"]')).toHaveCount(24);
@@ -85,6 +85,24 @@ test("Shanghai seating explorer keeps the selected position in one page", async 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: `output/verification/shanghai-demo-${testInfo.project.name}.png`, fullPage: true });
   expect(errors).toEqual([]);
+});
+
+test("seat admin assigns uploaded seating plans to shows", async ({ page }) => {
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: "场次与座位排布" })).toBeVisible();
+  await page.getByLabel("排布名称").fill("后台上传方案");
+  await page.getByLabel("1F 座位方案").selectOption("800");
+  await page.locator('input[type="file"]').setInputFiles("apps/demo/public/seat-plan-1184.png");
+  await expect(page.getByAltText("已上传的座位分布图")).toBeVisible();
+  await page.getByRole("button", { name: "加入排布列表" }).click();
+  await page.getByLabel("演示场次 B座位排布").selectOption({ label: "后台上传方案 · 1208 席" });
+  await page.getByRole("button", { name: "保存配置" }).click();
+  await expect(page.getByRole("status")).toContainText("已保存场次与座位排布");
+  await page.getByRole("button", { name: "返回演示" }).click();
+  await page.getByRole("button", { name: "选择场次" }).click();
+  await page.getByRole("button", { name: /演示场次 B/ }).click();
+  await expect(page.getByText("后台上传方案").first()).toBeVisible();
+  await expect(page.getByText("1208 席").first()).toBeVisible();
 });
 
 test("2F matches the reference blocks, aisle alignment and 15 obstructed seats", async ({ page }, testInfo) => {
@@ -154,7 +172,7 @@ test("Pages build contains the SPA rewrite and only public assets", async () => 
   test.skip(!!process.env.DEMO_BASE_URL, "This checks the local build directory");
   const dist = "apps/demo/dist";
   expect(await readFile(`${dist}/_redirects`, "utf8")).toMatch(/^\/\* \/index\.html 200\r?\n?$/);
-  expect((await readdir(dist)).sort()).toEqual(["_redirects", "assets", "index.html"]);
+  expect((await readdir(dist)).sort()).toEqual(["_redirects", "assets", "index.html", "seat-plan-1184.png"]);
   const assets = await readdir(`${dist}/assets`);
   expect(assets).toEqual(expect.arrayContaining([
     expect.stringMatching(/^liverse-logo-reference-.+\.png$/),

@@ -9,7 +9,7 @@ test("3D renders the approved brand palette and original logo on desktop and mob
   const canvas = page.locator(".venue-canvas");
   await expect(canvas).toHaveAttribute("data-ready", "true");
   await expect(canvas).toHaveAttribute("data-brand-screen", "ready");
-  await expect(canvas).toHaveAttribute("data-seat-count", "1208");
+  await expect(canvas).toHaveAttribute("data-seat-count", "1184");
   await expect(page.getByLabel("3D座席颜色图例")).toContainText("首层坐席二层坐席当前选择");
   await expect(page.locator(".model-layers button.active")).toHaveCSS("background-color", "rgb(255, 80, 24)");
 
@@ -32,7 +32,7 @@ test("3D renders the approved brand palette and original logo on desktop and mob
   expect(light / pixels).toBeGreaterThan(0.001);
   expect(graphite / pixels).toBeGreaterThan(0.01);
   await page.locator(".mode-3d").screenshot({ path: `output/verification/shanghai-brand-3d-${testInfo.project.name}.png` });
-  for (const [label, count] of [["仅看 1F", "800"], ["仅看 2F", "408"], ["全馆", "1208"]]) {
+  for (const [label, count] of [["仅看 1F", "776"], ["仅看 2F", "408"], ["全馆", "1184"]]) {
     await page.getByRole("button", { name: label, exact: true }).click();
     await expect(canvas).toHaveAttribute("data-visible-seat-count", count);
   }
@@ -51,5 +51,5 @@ test("a failed brand image still leaves the 3D model and floor controls usable",
   await page.getByRole("button", { name: "仅看 2F", exact: true }).click();
   await expect(canvas).toHaveAttribute("data-visible-seat-count", "408");
   await page.getByRole("button", { name: "回到 2D 座位图", exact: true }).click();
-  await expect(page.locator(".seat")).toHaveCount(800);
+  await expect(page.locator(".seat")).toHaveCount(776);
 });

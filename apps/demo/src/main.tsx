@@ -1,8 +1,10 @@
 import { lazy, Suspense, useEffect, useState, type ChangeEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { Camera, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, ImagePlus, MapPin, Minus, Plus, RotateCcw, Send, UserRound, X } from "lucide-react";
+import { Camera, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, ImagePlus, MapPin, Minus, Plus, RotateCcw, Send, UserRound, X, Settings2 } from "lucide-react";
 import logo from "./assets/liverse-logo-reference.png";
-import { contentTags, demoContent, getSeats, layout, mapRows, sectionOptions, shows, totalSeats, venue, type ContentItem, type ContentScope, type Seat } from "./demo-data";
+import { contentTags, demoContent, getActiveLayout, getSeatCounts, getSeats, layout, mapRows, sectionOptions, setActiveShowLayout, shows, venue, type ContentItem, type ContentScope, type Seat } from "./demo-data";
+import { SeatAdmin } from "./SeatAdmin";
+import { refreshModelSeats } from "./venue-data";
 import { getSection, sectionPaths, type Tab } from "./routes";
 import { loadSubmissions, saveSubmission, type Submission } from "./submissions";
 import { DraftPreview, SubmissionPhoto } from "./SubmissionPhoto";
@@ -18,6 +20,13 @@ const showOptions = shows.map(({ id, name }) => <option key={id}>{name}</option>
 const defaultName = "热心观众";
 
 function App() {
+  const [adminOpen, setAdminOpen] = useState(location.pathname === "/admin");
+  return adminOpen
+    ? <SeatAdmin onClose={() => { history.pushState(null, "", "/seats"); setAdminOpen(false); }} />
+    : <DemoApp onOpenAdmin={() => { history.pushState(null, "", "/admin"); setAdminOpen(true); }} />;
+}
+
+function DemoApp({ onOpenAdmin }: { onOpenAdmin: () => void }) {
   const [section, setSection] = useState(() => getSection(location.pathname));
   const tab = section ?? "look";
   const landing = section === null;
@@ -52,6 +61,9 @@ function App() {
   const [submittedItems, setSubmittedItems] = useState(loadSubmissions);
   const [submitError, setSubmitError] = useState("");
   const [saving, setSaving] = useState(false);
+  const seatCounts = getSeatCounts();
+  const totalSeats = seatCounts["1F"] + seatCounts["2F"];
+  const activeLayout = getActiveLayout();
   const seats = getSeats(floor);
   const closeComposer = () => { setComposer(null); setDraftPhotos([]); };
   useEffect(() => {
@@ -209,13 +221,13 @@ function App() {
       <button className="context-button show-choice" onClick={() => setSheet("show")} aria-label="选择场次">
         <span><small>当前场次</small><strong>{show}</strong></span><ChevronDown size={15} />
       </button>
-      <div className="mini-capsule"><span>···</span><i /><span className="capsule-ring" /></div>
+      <button className="seat-admin-link" aria-label="座位管理" title="座位管理" onClick={onOpenAdmin}><Settings2 size={16} /></button>
     </header>
 
     {tab === "look" ? <>
     <section className="page-heading">
       <div><p className="eyebrow">SEATING EXPLORER <span>{venue.city}</span></p><h1>找到你的现场位置</h1></div>
-      <div className="current-layout"><span className="layout-dot" /><div><strong>全坐席{totalSeats}</strong><small>{show} · 演示场次</small></div><CircleHelp size={16} /></div>
+      <div className="current-layout"><span className="layout-dot" /><div><strong>{activeLayout.name}</strong><small>{show} · {totalSeats} 席</small></div><CircleHelp size={16} /></div>
     </section>
 
     <section className="controls-row">
@@ -230,7 +242,7 @@ function App() {
 
     <section className={`map-panel ${view === "3D" ? "mode-3d" : ""}`}>
       {view === "2D" ? <>
-        <div className="map-meta"><span>{floor} · {floor === "1F" ? "场次座位布局" : "固定坐席"}</span><span className="map-count">{seats.length} 个座位</span></div>
+        <div className="map-meta"><span>{floor} · {floor === "1F" ? activeLayout.name : "固定坐席"}</span><span className="map-count">{seats.length} 个座位</span></div>
         <div className="map-stage" aria-label={`${floor} 座位图`}>
           <div className={`map-transform ${zoom >= 1.4 ? "zoomed" : ""}`} style={{ transform: `scale(${zoom})` }}>
             <svg viewBox={`0 0 1000 ${layout[floor].height}`} role="img" aria-label={`${floor} 座位分布示意图`}>
@@ -258,11 +270,11 @@ function App() {
           </div>
         </div>
         <div className={`map-footer ${floor === "2F" ? "floor-2f-legend" : ""}`}><span><i className="legend-seat" />可选位置</span>{floor === "2F" && <span><i className="legend-obstructed" />有遮挡</span>}<span><i className="legend-selected" />当前选择</span><div className="map-tools"><button aria-label="缩小" onClick={() => setZoom(Math.max(0.8, zoom - 0.15))}><Minus size={15} /></button><span>{Math.round(zoom * 100)}%</span><button aria-label="放大" onClick={() => setZoom(Math.min(2.5, zoom + 0.15))}><Plus size={15} /></button><button aria-label="复位" onClick={() => setZoom(1)}><RotateCcw size={14} /></button></div></div>
-        <div className="data-note"><span>i</span><p>{layout[floor].note}</p><strong>图纸布局</strong></div>
+        <div className="data-note"><span>i</span><p>{floor === "1F" ? `1F 当前排布 ${seatCounts["1F"]} 席；2F 固定坐席 ${seatCounts["2F"]} 席，不随场次变化。` : layout[floor].note}</p><strong>图纸布局</strong></div>
       </> : <>
         <div className="map-meta"><span>3D 视图 <em>模型预览</em></span><span className="map-count">全坐席 · {totalSeats} 座</span></div>
         <Suspense fallback={<div className="model-loading" role="status">正在加载场馆模型…</div>}>
-          <Venue3D mode={camera} selected={selected} position={position} onChoose={openPosition} onMap={() => setView("2D")} onSelect={(ref) => {
+          <Venue3D key={activeLayout.id} mode={camera} selected={selected} position={position} onChoose={openPosition} onMap={() => setView("2D")} onSelect={(ref) => {
             const seat = getSeats(ref.floor).find((item) => item.row === ref.row && item.number === ref.number);
             if (seat) { setFloor(ref.floor); selectSeat(seat); }
           }} />
@@ -308,7 +320,7 @@ function App() {
       <section className="bottom-sheet" role="dialog" aria-modal="true" aria-label={sheet === "venue" ? "选择场馆" : sheet === "show" ? "选择场次" : "选择位置"}>
         <div className="sheet-handle" /><div className="sheet-heading"><div><small>{venue.name}</small><h2>{sheet === "venue" ? "选择场馆" : sheet === "show" ? "选择场次" : "选择位置"}</h2></div><button aria-label="关闭" onClick={() => setSheet(null)}><X size={18} /></button></div>
         {sheet === "venue" && <div className="choice-list"><button className="choice-row chosen" onClick={() => setSheet(null)}><span className="choice-icon"><MapPin size={18} /></span><span><strong>{venue.name}</strong><small>{venue.subtitle}</small></span><Check size={17} /></button></div>}
-        {sheet === "show" && <div className="choice-list">{shows.map(({ id, name: item }) => <button key={item} className={`choice-row ${show === item ? "chosen" : ""}`} onClick={() => { setShow(item); setSheet(null); }}><span className="choice-index">{id}</span><span><strong>{item}</strong><small>演示场次 · 全坐席{totalSeats}</small></span>{show === item && <Check size={17} />}</button>)}</div>}
+        {sheet === "show" && <div className="choice-list">{shows.map(({ id, name: item }) => <button key={item} className={`choice-row ${show === item ? "chosen" : ""}`} onClick={() => { setActiveShowLayout(item); refreshModelSeats(); setShow(item); setSheet(null); }}><span className="choice-index">{id}</span><span><strong>{item}</strong><small>{getActiveLayout().name} · 全坐席{totalSeats}</small></span>{show === item && <Check size={17} />}</button>)}</div>}
         {sheet === "position" && <div className="position-form"><label>楼层<div className="form-segment">{(["1F", "2F"] as const).map((item) => <button key={item} className={positionFloor === item ? "active" : ""} onClick={() => { setPositionFloor(item); setPositionRow(1); setPositionNumber(1); }}>{item} {item === "1F" ? "一楼" : "二楼"}</button>)}</div></label><div className="form-fields"><label>排号<select id="row-select" value={positionRow} onChange={(event) => { setPositionRow(Number(event.target.value)); setPositionNumber(1); }}>{positionRows.map((row) => <option key={row} value={row}>{row} 排</option>)}</select></label><label>座号<select id="seat-select" value={positionNumber} onChange={(event) => setPositionNumber(Number(event.target.value))}>{positionSeats.map((seat) => <option key={seat.number} value={seat.number}>{seat.number} 号</option>)}</select></label></div><button className="confirm-position" onClick={() => { const candidate = positionSeats.find((seat) => seat.number === positionNumber); if (candidate) { setFloor(positionFloor); selectSeat(candidate); } setSheet(null); }}>确认位置 <Check size={17} /></button><button className="map-picker-link" onClick={() => { setView("2D"); setSheet(null); }}>回到 2D 座位图选择</button></div>}
       </section>
     </div>}

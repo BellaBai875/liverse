@@ -11,7 +11,7 @@ async function projection(canvas: Locator, position: number[]) {
   return { x: (point.x + 1) / 2 * pose.width, y: (1 - point.y) / 2 * pose.height };
 }
 
-test("3D renders the 1208-seat model, picks actual chairs and preserves 2D / audience identity", async ({ page }, testInfo) => {
+test("3D renders the 1184-seat plan, picks actual chairs and preserves 2D / audience identity", async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const requests: string[] = [];
@@ -22,8 +22,8 @@ test("3D renders the 1208-seat model, picks actual chairs and preserves 2D / aud
   await page.getByRole("button", { name: "3D 视图", exact: true }).click();
   const canvas = page.locator(".venue-canvas");
   await expect(canvas).toHaveAttribute("data-ready", "true");
-  await expect(canvas).toHaveAttribute("data-seat-count", "1208");
-  await expect(canvas).toHaveAttribute("data-visible-seat-count", "1208");
+  await expect(canvas).toHaveAttribute("data-seat-count", "1184");
+  await expect(canvas).toHaveAttribute("data-visible-seat-count", "1184");
   await expect(page.locator(".model-note")).toContainText("阶高 495 / 进深 900mm");
   await page.screenshot({ path: `output/verification/shanghai-3d-overview-${testInfo.project.name}.png`, fullPage: true });
 
@@ -35,13 +35,15 @@ test("3D renders the 1208-seat model, picks actual chairs and preserves 2D / aud
   await page.getByRole("button", { name: "3D放大", exact: true }).click();
   await expect(canvas).not.toHaveAttribute("data-camera-position", initial!);
 
-  for (const [floor, count, row, number] of [["1F", 800, 1, 20], ["2F", 408, 5, 20]] as const) {
+  for (const [floor, count, row, number] of [["1F", 776, 1, 20], ["2F", 408, 5, 20]] as const) {
     await page.getByRole("button", { name: `仅看 ${floor}`, exact: true }).click();
     await expect(canvas).toHaveAttribute("data-visible-seat-count", String(count));
     await page.getByRole("button", { name: "3D俯视", exact: true }).click();
     await expect.poll(() => canvas.getAttribute("data-camera-position")).not.toBe(initial);
     // Project an exported seat coordinate into the current camera, then click its real mesh.
-    const seat = placement.seats.find((s) => s.floor === floor && s.row === row && s.number === number)!;
+    const seat = floor === "2F"
+      ? placement.seats.find((s) => s.floor === floor && s.row === row && s.number === number)!
+      : { id: `1F-R${String(row).padStart(2, "0")}-S${String(number).padStart(2, "0")}`, floor, row, number, position_m: [((538 + (number - 20) * 18 - 500) / 1000) * 29.05, 0, 2 + ((150 + (row - 1) * 25 - 150) / 720) * 25] };
     await expect.poll(async () => {
       const p = await projection(canvas, seat.position_m);
       return p.x > 0 && p.y > 120 && p.x < (await canvas.boundingBox())!.width;
@@ -70,7 +72,7 @@ test("3D renders the 1208-seat model, picks actual chairs and preserves 2D / aud
     await expect(canvas).toHaveAttribute("data-camera-mode", "场馆总览");
   }
   await page.getByRole("button", { name: "全馆", exact: true }).click();
-  await expect(canvas).toHaveAttribute("data-visible-seat-count", "1208");
+  await expect(canvas).toHaveAttribute("data-visible-seat-count", "1184");
   await page.getByRole("button", { name: "清除选择", exact: true }).click();
   await page.getByRole("button", { name: /观众视角/ }).click();
   await expect(page.getByText("先选择一个观演位置")).toBeVisible();
@@ -92,5 +94,5 @@ test("3D reports context loss and can reload without blocking 2D", async ({ page
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.locator(".venue-canvas")).toHaveAttribute("data-ready", "true");
   await page.getByRole("button", { name: "回到 2D 座位图", exact: true }).click();
-  await expect(page.locator(".seat")).toHaveCount(800);
+  await expect(page.locator(".seat")).toHaveCount(776);
 });
